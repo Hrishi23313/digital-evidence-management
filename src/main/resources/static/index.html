@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Evidence Vault - Digital Evidence Management System</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div id="topbar-mount"></div>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1>Digital Evidence Vault</h1>
+        <div class="subtitle">Manage digital evidence, verify SHA-256 integrity, and track chain of custody.</div>
+      </div>
+      <a href="/upload.html" class="btn btn-primary">+ Upload Evidence</a>
+    </div>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Active Evidence Files</div>
+        <div class="stat-value" id="stat-total">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Verified Intact</div>
+        <div class="stat-value" id="stat-intact" style="color: #166534;">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Integrity Alerts</div>
+        <div class="stat-value" id="stat-tampered" style="color: #991b1b;">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Recorded Access Events</div>
+        <div class="stat-value" id="stat-events">-</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <input id="search-input" type="text" placeholder="Search by case number, title, filename, or SHA-256 hash...">
+        <select id="category-filter">
+          <option value="">All Categories</option>
+          <option value="DOCUMENT">Document</option>
+          <option value="IMAGE">Image</option>
+          <option value="SCREENSHOT">Screenshot</option>
+          <option value="LOG">Log File</option>
+          <option value="ARCHIVE">Archive</option>
+          <option value="OTHER">Other</option>
+        </select>
+        <button id="search-btn" class="btn btn-secondary" type="button">Filter</button>
+      </div>
+
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Case #</th>
+              <th>Title &amp; File</th>
+              <th>Category</th>
+              <th>SHA-256 Fingerprint</th>
+              <th>Integrity</th>
+              <th>Uploaded By</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="evidence-tbody">
+            <tr><td colspan="7">Loading evidence records...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script>
+    async function loadSummary() {
+      const res = await apiFetch("/api/evidence/summary");
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById("stat-total").textContent = data.totalEvidence;
+      document.getElementById("stat-intact").textContent = data.verifiedIntactCount;
+      document.getElementById("stat-tampered").textContent = data.tamperedCount;
+      document.getElementById("stat-events").textContent = data.totalAccessEvents;
+    }
+
+    async function loadEvidence() {
+      const q = document.getElementById("search-input").value.trim();
+      const category = document.getElementById("category-filter").value;
+      const params = new URLSearchParams();
+      if (q) params.set("q", q);
+      if (category) params.set("category", category);
+
+      const res = await apiFetch("/api/evidence?" + params.toString());
+      const tbody = document.getElementById("evidence-tbody");
+      if (!res.ok) {
+        tbody.innerHTML = '<tr><td colspan="7">Failed to load evidence.</td></tr>';
+        return;
+      }
+
+      const items = await res.json();
+      if (items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7">No matching evidence found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = items.map(e => `
+        <tr>
+          <td><strong>${escapeHtml(e.caseNumber)}</strong></td>
+          <td>
+            <div><strong>${escapeHtml(e.title)}</strong></div>
+            <div class="subtitle">${escapeHtml(e.originalFilename)} (${formatBytes(e.fileSize)})</div>
+          </td>
+          <td><span class="badge badge-neutral">${escapeHtml(e.category)}</span></td>
+          <td><span class="mono hash-pill" title="${escapeHtml(e.sha256Hash)}">${escapeHtml(e.sha256Hash.slice(0, 18))}...</span></td>
+          <td>${integrityBadge(e.lastVerificationIntact)}</td>
+          <td>
+            <div>${escapeHtml(e.uploadedByUsername)}</div>
+            <div class="subtitle">${formatDate(e.uploadedAt)}</div>
+          </td>
+          <td>
+            <a class="btn btn-secondary btn-sm" href="/evidence-detail.html?id=${e.id}">Inspect</a>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      await ensureSession("dashboard");
+      await Promise.all([loadSummary(), loadEvidence()]);
+      document.getElementById("search-btn").addEventListener("click", loadEvidence);
+      document.getElementById("search-input").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") loadEvidence();
+      });
+      document.getElementById("category-filter").addEventListener("change", loadEvidence);
+    });
+  </script>
+</body>
+</html>

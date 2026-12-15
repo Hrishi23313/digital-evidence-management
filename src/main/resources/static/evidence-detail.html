@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Evidence Detail - Digital Evidence Management System</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div id="topbar-mount"></div>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1 id="ev-title">Evidence Inspection</h1>
+        <div class="subtitle" id="ev-subtitle">Loading metadata...</div>
+      </div>
+      <a href="/index.html" class="btn btn-secondary">Back to Vault</a>
+    </div>
+
+    <div id="verify-alert" class="alert hidden"></div>
+
+    <section class="card">
+      <h2>Metadata &amp; Cryptographic Fingerprint</h2>
+      <div id="detail-grid" class="detail-grid"></div>
+
+      <div class="actions-row">
+        <button id="verify-stored-btn" class="btn btn-primary" type="button">Verify Stored File Integrity</button>
+        <a id="download-btn" class="btn btn-secondary" href="#">Download Original File</a>
+        <a id="report-btn" class="btn btn-secondary" href="#">Export Custody Report (PDF)</a>
+        <button id="archive-btn" class="btn btn-danger" type="button">Archive Evidence</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Verify External Copy Against Stored SHA-256</h2>
+      <p class="subtitle">Upload a suspected or recovered copy to check whether its SHA-256 matches the original evidence.</p>
+      <form id="verify-file-form" class="toolbar">
+        <input id="candidate-file" type="file" required style="max-width: 420px;">
+        <button class="btn btn-primary" type="submit">Compare File Hash</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Chain of Custody (Access &amp; Verification Logs)</h2>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>User</th>
+              <th>Action</th>
+              <th>Hash Match</th>
+              <th>IP Address</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="logs-tbody">
+            <tr><td colspan="6">Loading access logs...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const evidenceId = new URLSearchParams(window.location.search).get("id");
+
+    async function loadDetail(recordView = true) {
+      const res = await apiFetch(`/api/evidence/${evidenceId}?recordView=${recordView}`);
+      if (!res.ok) {
+        document.getElementById("ev-title").textContent = "Evidence Not Found";
+        return;
+      }
+      const e = await res.json();
+      document.getElementById("ev-title").textContent = `${e.caseNumber}: ${e.title}`;
+      document.getElementById("ev-subtitle").textContent = `Uploaded by ${e.uploadedByFullName} on ${formatDate(e.uploadedAt)}`;
+      document.getElementById("download-btn").href = `/api/evidence/${e.id}/download`;
+      document.getElementById("report-btn").href = `/api/reports/evidence/${e.id}/pdf`;
+
+      document.getElementById("detail-grid").innerHTML = `
+        <div class="detail-label">Category</div><div><span class="badge badge-neutral">${escapeHtml(e.category)}</span></div>
+        <div class="detail-label">Original Filename</div><div>${escapeHtml(e.originalFilename)} (${formatBytes(e.fileSize)})</div>
+        <div class="detail-label">Content Type</div><div>${escapeHtml(e.contentType)}</div>
+        <div class="detail-label">Stored SHA-256</div><div><span class="mono hash-pill">${escapeHtml(e.sha256Hash)}</span></div>
+        <div class="detail-label">Integrity Status</div><div>${integrityBadge(e.lastVerificationIntact)} ${e.lastVerifiedAt ? `(Last checked ${formatDate(e.lastVerifiedAt)})` : ""}</div>
+        <div class="detail-label">Description</div><div>${escapeHtml(e.description || "N/A")}</div>
+      `;
+    }
+
+    async function loadLogs() {
+      const res = await apiFetch(`/api/audit/evidence/${evidenceId}`);
+      const tbody = document.getElementById("logs-tbody");
+      if (!res.ok) return;
+      const logs = await res.json();
+      if (logs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6">No access logs recorded yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = logs.map(l => `
+        <tr>
+          <td>${formatDate(l.accessedAt)}</td>
+          <td>${escapeHtml(l.userFullName)} (${escapeHtml(l.username)})</td>
+          <td><span class="badge badge-neutral">${escapeHtml(l.action)}</span></td>
+          <td>${l.hashMatched === null ? "-" : integrityBadge(l.hashMatched)}</td>
+          <td class="mono">${escapeHtml(l.ipAddress || "-")}</td>
+          <td>${escapeHtml(l.details || "-")}</td>
+        </tr>
+      `).join("");
+    }
+
+    function showVerification(result) {
+      const box = document.getElementById("verify-alert");
+      box.className = result.intact ? "alert alert-success" : "alert alert-error";
+      box.innerHTML = `
+        <strong>Integrity Check Result: ${escapeHtml(result.status)}</strong><br>
+        Expected SHA-256: <span class="mono">${escapeHtml(result.expectedSha256)}</span><br>
+        Actual SHA-256: &nbsp;&nbsp;<span class="mono">${escapeHtml(result.actualSha256)}</span>
+      `;
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      if (!evidenceId) {
+        window.location.href = "/index.html";
+        return;
+      }
+      await ensureSession("dashboard");
+      await loadDetail(true);
+      await loadLogs();
+
+      document.getElementById("verify-stored-btn").addEventListener("click", async () => {
+        const res = await apiFetch(`/api/evidence/${evidenceId}/verify`, { method: "POST" });
+        if (res.ok) {
+          showVerification(await res.json());
+          await loadDetail(false);
+          await loadLogs();
+        }
+      });
+
+      document.getElementById("verify-file-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fileInput = document.getElementById("candidate-file");
+        if (!fileInput.files.length) return;
+        const fd = new FormData();
+        fd.append("file", fileInput.files[0]);
+        const res = await apiFetch(`/api/evidence/${evidenceId}/verify-file`, {
+          method: "POST",
+          body: fd
+        });
+        if (res.ok) {
+          showVerification(await res.json());
+          await loadDetail(false);
+          await loadLogs();
+        }
+      });
+
+      document.getElementById("archive-btn").addEventListener("click", async () => {
+        if (!confirm("Archive this evidence item from active vault listing?")) return;
+        const res = await apiFetch(`/api/evidence/${evidenceId}/archive`, { method: "POST" });
+        if (res.ok) {
+          window.location.href = "/index.html";
+        }
+      });
+    });
+  </script>
+</body>
+</html>

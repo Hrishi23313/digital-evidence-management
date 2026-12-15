@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In - Digital Evidence Management System</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="login-card">
+      <h1>Digital Evidence Vault</h1>
+      <p class="subtitle">Authorized investigator &amp; administrator sign-in</p>
+
+      <div id="login-error" class="alert alert-error hidden"></div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" required autocomplete="current-password">
+        </div>
+        <button class="btn btn-primary" type="submit" style="width: 100%;">Sign In</button>
+      </form>
+
+      <div class="demo-box">
+        <strong>Default Local / Demo Accounts:</strong><br>
+        Investigator: <code>investigator</code> / <code>Investigator@1234</code><br>
+        Admin: <code>admin</code> / <code>Admin@1234</code>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    // Trigger CSRF cookie generation on initial load
+    fetch("/actuator/health", { credentials: "same-origin" }).catch(() => {});
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("login-error");
+      errBox.classList.add("hidden");
+
+      const body = new URLSearchParams();
+      body.set("username", document.getElementById("username").value.trim());
+      body.set("password", document.getElementById("password").value);
+
+      const res = await apiFetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString()
+      });
+
+      if (res.ok) {
+        window.location.href = "/index.html";
+      } else {
+        errBox.textContent = "Invalid username or password.";
+        errBox.classList.remove("hidden");
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dems-mysql
+  namespace: dems
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dems-mysql
+  template:
+    metadata:
+      labels:
+        app: dems-mysql
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          ports:
+            - containerPort: 3306
+          envFrom:
+            - secretRef:
+                name: dems-db-secret
+          volumeMounts:
+            - name: mysql-storage
+              mountPath: /var/lib/mysql
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h localhost -u$MYSQL_USER -p$MYSQL_PASSWORD"]
+            initialDelaySeconds: 20
+            periodSeconds: 10
+      volumes:
+        - name: mysql-storage
+          persistentVolumeClaim:
+            claimName: mysql-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dems-mysql
+  namespace: dems
+spec:
+  selector:
+    app: dems-mysql
+  ports:
+    - port: 3306
+      targetPort: 3306
+  type: ClusterIP

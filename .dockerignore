@@ -1,0 +1,11 @@
+target/
+.git/
+.gitignore
+evidence-storage/
+data/
+*.log
+.vscode/
+.idea/
+k8s/
+Jenkinsfile
+docs/

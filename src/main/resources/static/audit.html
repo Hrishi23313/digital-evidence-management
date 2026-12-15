@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Audit Logs &amp; Users - Digital Evidence Management System</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div id="topbar-mount"></div>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1>System Audit &amp; User Administration</h1>
+        <div class="subtitle">Administrator-only access trail and investigator account management.</div>
+      </div>
+    </div>
+
+    <section class="card">
+      <h2>Create Investigator / Admin Account</h2>
+      <div id="user-alert" class="alert hidden"></div>
+      <form id="user-form" class="form-grid">
+        <div class="form-group">
+          <label for="new-username">Username</label>
+          <input id="new-username" type="text" required minlength="3">
+        </div>
+        <div class="form-group">
+          <label for="new-fullname">Full Name</label>
+          <input id="new-fullname" type="text" required>
+        </div>
+        <div class="form-group">
+          <label for="new-password">Password (min 8 chars)</label>
+          <input id="new-password" type="password" required minlength="8">
+        </div>
+        <div class="form-group">
+          <label for="new-role">Role</label>
+          <select id="new-role">
+            <option value="INVESTIGATOR">INVESTIGATOR</option>
+            <option value="ADMIN">ADMIN</option>
+          </select>
+        </div>
+        <div style="grid-column: 1 / -1;">
+          <button class="btn btn-primary" type="submit">Create User</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Global Access Log</h2>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Case #</th>
+              <th>Evidence</th>
+              <th>User</th>
+              <th>Action</th>
+              <th>IP</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="audit-tbody">
+            <tr><td colspan="7">Loading audit logs...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script>
+    async function loadAudit() {
+      const res = await apiFetch("/api/audit/all");
+      const tbody = document.getElementById("audit-tbody");
+      if (!res.ok) {
+        tbody.innerHTML = '<tr><td colspan="7">Administrator privileges required.</td></tr>';
+        return;
+      }
+      const logs = await res.json();
+      tbody.innerHTML = logs.map(l => `
+        <tr>
+          <td>${formatDate(l.accessedAt)}</td>
+          <td><strong>${escapeHtml(l.caseNumber)}</strong></td>
+          <td><a href="/evidence-detail.html?id=${l.evidenceId}">${escapeHtml(l.evidenceTitle)}</a></td>
+          <td>${escapeHtml(l.username)}</td>
+          <td><span class="badge badge-neutral">${escapeHtml(l.action)}</span></td>
+          <td class="mono">${escapeHtml(l.ipAddress || "-")}</td>
+          <td>${escapeHtml(l.details || "-")}</td>
+        </tr>
+      `).join("");
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      const user = await ensureSession("audit");
+      if (!user || user.role !== "ADMIN") {
+        window.location.href = "/index.html";
+        return;
+      }
+      await loadAudit();
+
+      document.getElementById("user-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const alertBox = document.getElementById("user-alert");
+        alertBox.className = "alert hidden";
+
+        const res = await apiFetch("/api/auth/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: document.getElementById("new-username").value.trim(),
+            fullName: document.getElementById("new-fullname").value.trim(),
+            password: document.getElementById("new-password").value,
+            role: document.getElementById("new-role").value
+          })
+        });
+        const payload = await res.json();
+        if (res.ok) {
+          alertBox.className = "alert alert-success";
+          alertBox.textContent = `User '${payload.username}' (${payload.role}) created.`;
+          e.target.reset();
+        } else {
+          alertBox.className = "alert alert-error";
+          alertBox.textContent = payload.message || "Could not create user.";
+        }
+      });
+    });
+  </script>
+</body>
+</html>

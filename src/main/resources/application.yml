@@ -1,0 +1,55 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: digital-evidence-management
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/dems?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USERNAME:dems_user}
+    password: ${DB_PASSWORD:dems_password}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: true
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 55MB
+
+dems:
+  storage:
+    location: ${EVIDENCE_STORAGE_PATH:./evidence-storage}
+    allowed-extensions:
+      - pdf
+      - doc
+      - docx
+      - txt
+      - log
+      - csv
+      - json
+      - xml
+      - png
+      - jpg
+      - jpeg
+      - gif
+      - bmp
+      - zip
+  seed:
+    enabled: ${DEMS_SEED_ENABLED:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true

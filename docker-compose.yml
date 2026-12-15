@@ -1,0 +1,43 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: dems-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: dems
+      MYSQL_USER: dems_user
+      MYSQL_PASSWORD: dems_password
+      MYSQL_ROOT_PASSWORD: root_password_change_me
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "dems_user", "-pdems_password"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  dems-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dems-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/dems?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: dems_user
+      DB_PASSWORD: dems_password
+      EVIDENCE_STORAGE_PATH: /var/dems/evidence
+      DEMS_SEED_ENABLED: "true"
+    volumes:
+      - evidence_data:/var/dems/evidence
+
+volumes:
+  mysql_data:
+  evidence_data:

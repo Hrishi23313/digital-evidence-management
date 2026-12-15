@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dems-config
+  namespace: dems
+data:
+  DB_URL: "jdbc:mysql://dems-mysql:3306/dems?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+  EVIDENCE_STORAGE_PATH: "/var/dems/evidence"
+  DEMS_SEED_ENABLED: "true"

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Upload Evidence - Digital Evidence Management System</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div id="topbar-mount"></div>
+
+  <main class="container" style="max-width: 780px;">
+    <div class="page-header">
+      <div>
+        <h1>Upload Digital Evidence</h1>
+        <div class="subtitle">Files are automatically fingerprinted with SHA-256 and recorded in the audit log.</div>
+      </div>
+      <a href="/index.html" class="btn btn-secondary">Back to Vault</a>
+    </div>
+
+    <div id="upload-alert" class="alert hidden"></div>
+
+    <section class="card">
+      <form id="upload-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="caseNumber">Case Number *</label>
+            <input id="caseNumber" name="caseNumber" type="text" placeholder="e.g., CASE-2026-041" required>
+          </div>
+          <div class="form-group">
+            <label for="category">Category *</label>
+            <select id="category" name="category" required>
+              <option value="DOCUMENT">Document</option>
+              <option value="IMAGE">Image</option>
+              <option value="SCREENSHOT">Screenshot</option>
+              <option value="LOG">Log File</option>
+              <option value="ARCHIVE">Archive</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="title">Evidence Title *</label>
+          <input id="title" name="title" type="text" placeholder="e.g., Firewall Auth Logs (Dec 14)" required>
+        </div>
+
+        <div class="form-group">
+          <label for="description">Description / Acquisition Notes</label>
+          <textarea id="description" name="description" rows="3" placeholder="Source device, acquisition method, context..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="file">Evidence File * (Max 50MB)</label>
+          <input id="file" name="file" type="file" required>
+        </div>
+
+        <button id="submit-btn" class="btn btn-primary" type="submit">Upload &amp; Generate SHA-256</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      await ensureSession("upload");
+
+      const form = document.getElementById("upload-form");
+      const alertBox = document.getElementById("upload-alert");
+      const btn = document.getElementById("submit-btn");
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        alertBox.className = "alert hidden";
+        btn.disabled = true;
+        btn.textContent = "Uploading & Hashing...";
+
+        try {
+          const formData = new FormData(form);
+          const res = await apiFetch("/api/evidence", {
+            method: "POST",
+            body: formData
+          });
+          const payload = await res.json();
+
+          if (!res.ok) {
+            alertBox.className = "alert alert-error";
+            alertBox.textContent = payload.message || "Upload failed.";
+          } else {
+            alertBox.className = "alert alert-success";
+            alertBox.innerHTML = `
+              <strong>Evidence uploaded successfully!</strong><br>
+              SHA-256: <span class="mono">${escapeHtml(payload.sha256Hash)}</span><br>
+              <a href="/evidence-detail.html?id=${payload.id}" style="font-weight: 600;">Inspect Evidence &amp; Chain of Custody &rarr;</a>
+            `;
+            form.reset();
+          }
+        } catch (err) {
+          alertBox.className = "alert alert-error";
+          alertBox.textContent = "Network error while uploading evidence.";
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Upload & Generate SHA-256";
+        }
+      });
+    });
+  </script>
+</body>
+</html>
