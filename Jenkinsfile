@@ -4,7 +4,7 @@ pipeline {
 
     tools {
         // Use the exact Maven and JDK names configured in Jenkins
-        maven 'Maven 3.9'
+        maven 'Maven-3.9'
         jdk 'JDK-17'
     }
 
