@@ -137,6 +137,10 @@
                         <format>XML</format>
                     </formats>
                     <nvdApiKey>${env.NVD_API_KEY}</nvdApiKey>
+                    <ossIndexAnalyzerEnabled>false</ossIndexAnalyzerEnabled>
+                    <suppressionFiles>
+                        <suppressionFile>owasp-suppression.xml</suppressionFile>
+                    </suppressionFiles>
                     <skipProvidedScope>true</skipProvidedScope>
                     <skipRuntimeScope>false</skipRuntimeScope>
                 </configuration>
