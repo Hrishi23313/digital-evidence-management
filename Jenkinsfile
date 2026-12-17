@@ -62,17 +62,20 @@ pipeline {
             }
         }
 
-        stage('OWASP Dependency-Check') {
-            steps {
-                bat 'mvn -B org.owasp:dependency-check-maven:check'
-            }
-            post {
-                always {
-                    archiveArtifacts artifacts: 'target/dependency-check-report.*',
-                        allowEmptyArchive: true
-                }
-            }
+       
+stage('OWASP Dependency-Check') {
+    steps {
+        withCredentials([string(credentialsId: 'NVD-API-KEY', variable: 'NVD_API_KEY')]) {
+            bat 'mvn -B org.owasp:dependency-check-maven:check -DnvdApiKey=%NVD_API_KEY%'
         }
+    }
+    post {
+        always {
+            archiveArtifacts artifacts: 'target/dependency-check-report.*', allowEmptyArchive: true
+        }
+    }
+}
+
 
         stage('Docker Build') {
             steps {
