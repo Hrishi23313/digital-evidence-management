@@ -137,7 +137,7 @@
                         <format>XML</format>
                     </formats>
                     <nvdApiKey>${env.NVD_API_KEY}</nvdApiKey>
-                    <ossIndexAnalyzerEnabled>false</ossIndexAnalyzerEnabled>
+                    <ossindexAnalyzerEnabled>false</ossindexAnalyzerEnabled>
                     <suppressionFiles>
                         <suppressionFile>owasp-suppression.xml</suppressionFile>
                     </suppressionFiles>
