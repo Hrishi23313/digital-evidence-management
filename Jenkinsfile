@@ -77,11 +77,15 @@ stage('OWASP Dependency-Check') {
 }
 
 
-        stage('Docker Build') {
-            steps {
-                bat "docker build -t ${FULL_IMAGE} -t ${IMAGE_REPO}:latest ."
-            }
-        }
+       stage('Docker Build') {
+    steps {
+        bat """
+            set "PATH=C:\\Users\\LENOVO\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;%PATH%"
+            where docker
+            docker build -t ${FULL_IMAGE} -t ${IMAGE_REPO}:latest .
+        """
+    }
+}
 
         stage('Trivy Container Image Scan') {
             steps {
