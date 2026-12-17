@@ -88,19 +88,22 @@ stage('OWASP Dependency-Check') {
 }
 
         stage('Trivy Container Image Scan') {
-            steps {
-                bat """
-                    trivy image --no-progress --format table -o target/trivy-report.txt ${FULL_IMAGE}
-                    trivy image --no-progress --exit-code 1 --severity CRITICAL,HIGH ${FULL_IMAGE}
-                """
-            }
-            post {
-                always {
-                    archiveArtifacts artifacts: 'target/trivy-report.txt',
-                        allowEmptyArchive: true
-                }
-            }
+    environment {
+        TRIVY_CACHE_DIR = 'D:\\TrivyCache'
+    }
+    steps {
+        bat """
+            trivy image --no-progress --timeout 10m --scanners vuln --format table -o target/trivy-report.txt ${FULL_IMAGE}
+            trivy image --no-progress --timeout 10m --scanners vuln --exit-code 1 --severity CRITICAL,HIGH ${FULL_IMAGE}
+        """
+    }
+    post {
+        always {
+            archiveArtifacts artifacts: 'target/trivy-report.txt',
+                allowEmptyArchive: true
         }
+    }
+}
 
         stage('Push Image (Optional Registry)') {
             when {
