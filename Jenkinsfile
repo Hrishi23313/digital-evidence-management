@@ -96,7 +96,7 @@ pipeline {
                 expression { return env.DOCKER_REGISTRY_CRED_ID?.trim() }
             }
             steps {
-                withDockerRegistry(credentialsId: env.DOCKER_REGISTRY_CRED_ID) {
+                withDockerRegistry(  url: 'https://index.docker.io/v1/',credentialsId: env.DOCKER_REGISTRY_CRED_ID) {
                     sh "docker push ${FULL_IMAGE}"
                 }
             }
