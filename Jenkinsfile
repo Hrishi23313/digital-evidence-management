@@ -133,7 +133,7 @@ stage('OWASP Dependency-Check') {
     post {
         success {
             slackSend(
-                channel: "${SLACK_CHANNEL}",
+                channel: "#all-hk",
                 color: 'good',
                 message: "DEMS Pipeline PASSED | Build #${BUILD_NUMBER} (${env.GIT_SHORT_SHA ?: 'unknown'}) | Deployed ${FULL_IMAGE} to Kubernetes ${K8S_NAMESPACE} | ${BUILD_URL}"
             )
@@ -141,7 +141,7 @@ stage('OWASP Dependency-Check') {
 
         failure {
             slackSend(
-                channel: "${SLACK_CHANNEL}",
+                channel: "#all-hk",
                 color: 'danger',
                 message: "DEMS Pipeline FAILED | Build #${BUILD_NUMBER} (${env.GIT_SHORT_SHA ?: 'unknown'}) | Check logs: ${BUILD_URL}"
             )
