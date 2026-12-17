@@ -1,20 +1,19 @@
+
 pipeline {
     agent any
 
     tools {
-        maven 'Maven-3.9'
+        // Use the exact Maven and JDK names configured in Jenkins
+        maven 'maven 3.9'
         jdk 'JDK-17'
     }
 
     environment {
-        // Replace with your Docker Hub username or private registry (e.g., docker.io/myuser/dems-app)
         IMAGE_REPO = 'dems-app'
         IMAGE_TAG  = "${BUILD_NUMBER}"
         FULL_IMAGE = "${IMAGE_REPO}:${IMAGE_TAG}"
         K8S_NAMESPACE = 'dems'
         SLACK_CHANNEL = '#cicd-alerts'
-        // Optional Jenkins credential IDs:
-        // NVD_API_KEY = credentials('nvd-api-key')
     }
 
     stages {
@@ -22,20 +21,23 @@ pipeline {
             steps {
                 checkout scm
                 script {
-                    env.GIT_SHORT_SHA = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
+                    env.GIT_SHORT_SHA = bat(
+                        script: '@echo off\r\ngit rev-parse --short HEAD',
+                        returnStdout: true
+                    ).trim()
                 }
             }
         }
 
         stage('Maven Build') {
             steps {
-                sh 'mvn -B clean compile'
+                bat 'mvn -B clean compile'
             }
         }
 
         stage('Automated JUnit Tests') {
             steps {
-                sh 'mvn -B test'
+                bat 'mvn -B test'
             }
             post {
                 always {
@@ -47,7 +49,7 @@ pipeline {
         stage('SonarQube Code Quality & SAST') {
             steps {
                 withSonarQubeEnv('SonarQube-Server') {
-                    sh 'mvn -B sonar:sonar'
+                    bat 'mvn -B sonar:sonar'
                 }
             }
         }
@@ -62,31 +64,33 @@ pipeline {
 
         stage('OWASP Dependency-Check') {
             steps {
-                sh 'mvn -B org.owasp:dependency-check-maven:check'
+                bat 'mvn -B org.owasp:dependency-check-maven:check'
             }
             post {
                 always {
-                    archiveArtifacts artifacts: 'target/dependency-check-report.*', allowEmptyArchive: true
+                    archiveArtifacts artifacts: 'target/dependency-check-report.*',
+                        allowEmptyArchive: true
                 }
             }
         }
 
         stage('Docker Build') {
             steps {
-                sh "docker build -t ${FULL_IMAGE} -t ${IMAGE_REPO}:latest ."
+                bat "docker build -t ${FULL_IMAGE} -t ${IMAGE_REPO}:latest ."
             }
         }
 
         stage('Trivy Container Image Scan') {
             steps {
-                sh """
+                bat """
                     trivy image --no-progress --format table -o target/trivy-report.txt ${FULL_IMAGE}
                     trivy image --no-progress --exit-code 1 --severity CRITICAL,HIGH ${FULL_IMAGE}
                 """
             }
             post {
                 always {
-                    archiveArtifacts artifacts: 'target/trivy-report.txt', allowEmptyArchive: true
+                    archiveArtifacts artifacts: 'target/trivy-report.txt',
+                        allowEmptyArchive: true
                 }
             }
         }
@@ -96,15 +100,18 @@ pipeline {
                 expression { return env.DOCKER_REGISTRY_CRED_ID?.trim() }
             }
             steps {
-                withDockerRegistry(  url: 'https://index.docker.io/v1/',credentialsId: env.DOCKER_REGISTRY_CRED_ID) {
-                    sh "docker push ${FULL_IMAGE}"
+                withDockerRegistry(
+                    url: 'https://index.docker.io/v1/',
+                    credentialsId: env.DOCKER_REGISTRY_CRED_ID
+                ) {
+                    bat "docker push ${FULL_IMAGE}"
                 }
             }
         }
 
         stage('Deploy to Kubernetes') {
             steps {
-                sh """
+                bat """
                     kubectl apply -f k8s/namespace.yaml
                     kubectl apply -f k8s/configmap.yaml
                     kubectl apply -f k8s/secrets.yaml
@@ -125,14 +132,15 @@ pipeline {
             slackSend(
                 channel: "${SLACK_CHANNEL}",
                 color: 'good',
-                message: "✅ *DEMS Pipeline PASSED* | Build #${BUILD_NUMBER} (${GIT_SHORT_SHA}) | Deployed `${FULL_IMAGE}` to Kubernetes `${K8S_NAMESPACE}` | ${BUILD_URL}"
+                message: "DEMS Pipeline PASSED | Build #${BUILD_NUMBER} (${env.GIT_SHORT_SHA ?: 'unknown'}) | Deployed ${FULL_IMAGE} to Kubernetes ${K8S_NAMESPACE} | ${BUILD_URL}"
             )
         }
+
         failure {
             slackSend(
                 channel: "${SLACK_CHANNEL}",
                 color: 'danger',
-                message: "❌ *DEMS Pipeline FAILED* | Build #${BUILD_NUMBER} (${GIT_SHORT_SHA}) | Check logs: ${BUILD_URL}"
+                message: "DEMS Pipeline FAILED | Build #${BUILD_NUMBER} (${env.GIT_SHORT_SHA ?: 'unknown'}) | Check logs: ${BUILD_URL}"
             )
         }
     }
