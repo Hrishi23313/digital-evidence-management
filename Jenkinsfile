@@ -49,7 +49,7 @@ pipeline {
         stage('SonarQube Code Quality & SAST') {
             steps {
                 withSonarQubeEnv('SonarQube-Server') {
-                    bat 'mvn -B sonar:sonar'
+                   bat 'mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751:sonar'
                 }
             }
         }
