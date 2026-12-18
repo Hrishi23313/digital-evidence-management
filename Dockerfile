@@ -12,7 +12,8 @@ RUN mvn -B clean package -DskipTests
 FROM eclipse-temurin:17-jre-alpine AS runtime
 WORKDIR /app
 
-RUN addgroup -g 1001 -S dems && adduser -u 1001 -S dems -G dems \
+RUN apk update && apk upgrade --no-cache \
+&&addgroup -g 1001 -S dems && adduser -u 1001 -S dems -G dems \
     && mkdir -p /var/dems/evidence \
     && chown -R dems:dems /app /var/dems
 
