@@ -119,23 +119,23 @@ stage('OWASP Dependency-Check') {
             }
         }
 
-        stage('Deploy to Kubernetes') {
-            steps {
-                bat """
-                    kubectl apply -f k8s/namespace.yaml
-                    kubectl apply -f k8s/configmap.yaml
-                    kubectl apply -f k8s/secrets.yaml
-                    kubectl apply -f k8s/mysql-pvc.yaml
-                    kubectl apply -f k8s/mysql-deployment.yaml
-                    kubectl apply -f k8s/evidence-pvc.yaml
-                    kubectl apply -f k8s/app-deployment.yaml
-                    kubectl apply -f k8s/app-service.yaml
-                    kubectl set image deployment/dems-app dems-app=${FULL_IMAGE} -n ${K8S_NAMESPACE}
-                    kubectl rollout status deployment/dems-app -n ${K8S_NAMESPACE} --timeout=180s
-                """
-            }
-        }
+       stage('Deploy to Kubernetes') {
+    steps {
+        bat """
+            kubectl apply -f k8s/namespace.yaml
+            kubectl apply -f k8s/configmap.yaml
+            kubectl apply -f k8s/secrets.yaml
+            kubectl apply -f k8s/mysql-pvc.yaml
+            kubectl apply -f k8s/mysql-deployment.yaml
+            kubectl rollout status deployment/dems-mysql -n dems --timeout=180s
+            kubectl apply -f k8s/evidence-pvc.yaml
+            kubectl apply -f k8s/app-deployment.yaml
+            kubectl apply -f k8s/app-service.yaml
+            kubectl set image deployment/dems-app dems-app=dems-app:${BUILD_NUMBER} -n dems
+            kubectl rollout status deployment/dems-app -n dems --timeout=300s
+        """
     }
+}
 
     post {
         success {
