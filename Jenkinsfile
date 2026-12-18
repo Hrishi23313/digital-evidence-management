@@ -136,6 +136,7 @@ stage('OWASP Dependency-Check') {
         """
     }
 }
+    }
 
     post {
         success {
